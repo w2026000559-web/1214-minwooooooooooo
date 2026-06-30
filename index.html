@@ -1,0 +1,230 @@
+import React, { useState, useMemo } from 'react';
+import { CalendarDays, Trophy, Clock, Flame, ChevronRight } from 'lucide-react';
+
+const OFFICIAL_MATCHES = [
+  // 대한민국 조별리그 (A조)
+  { id: 1, date: '2026-06-12 11:00', stage: '조별리그 A조 1차전', teamA: { name: '대한민국', flag: '🇰🇷' }, teamB: { name: '체코', flag: '🇨🇿' }, scoreA: 2, scoreB: 1, status: '완료' },
+  { id: 2, date: '2026-06-19 10:00', stage: '조별리그 A조 2차전', teamA: { name: '멕시코', flag: '🇲🇽' }, teamB: { name: '대한민국', flag: '🇰🇷' }, scoreA: 1, scoreB: 0, status: '완료' },
+  { id: 3, date: '2026-06-25 10:00', stage: '조별리그 A조 3차전', teamA: { name: '남아공', flag: '🇿🇦' }, teamB: { name: '대한민국', flag: '🇰🇷' }, scoreA: 1, scoreB: 0, status: '완료' },
+  
+  // 32강전 최근 결과
+  { id: 4, date: '2026-06-29 04:00', stage: '32강전', teamA: { name: '남아공', flag: '🇿🇦' }, teamB: { name: '캐나다', flag: '🇨🇦' }, scoreA: 0, scoreB: 1, status: '완료' },
+  { id: 5, date: '2026-06-30 02:00', stage: '32강전', teamA: { name: '브라질', flag: '🇧🇷' }, teamB: { name: '일본', flag: '🇯🇵' }, scoreA: 2, scoreB: 1, status: '완료' },
+  { id: 6, date: '2026-06-30 05:30', stage: '32강전', teamA: { name: '독일', flag: '🇩🇪' }, teamB: { name: '파라과이', flag: '🇵🇾' }, scoreA: '1(3)', scoreB: '1(4)', status: '완료' },
+  { id: 7, date: '2026-06-30 10:00', stage: '32강전', teamA: { name: '네덜란드', flag: '🇳🇱' }, teamB: { name: '모로코', flag: '🇲🇦' }, scoreA: '1(2)', scoreB: '1(3)', status: '완료' },
+
+  // 32강전 예정 경기
+  { id: 8, date: '2026-07-01 02:00', stage: '32강전', teamA: { name: '코트디부아르', flag: '🇨🇮' }, teamB: { name: '노르웨이', flag: '🇳🇴' }, scoreA: null, scoreB: null, status: '예정' },
+  { id: 9, date: '2026-07-01 06:00', stage: '32강전', teamA: { name: '프랑스', flag: '🇫🇷' }, teamB: { name: '스웨덴', flag: '🇸🇪' }, scoreA: null, scoreB: null, status: '예정' },
+  { id: 10, date: '2026-07-01 10:00', stage: '32강전', teamA: { name: '멕시코', flag: '🇲🇽' }, teamB: { name: '에콰도르', flag: '🇪🇨' }, scoreA: null, scoreB: null, status: '예정' },
+  { id: 11, date: '2026-07-02 01:00', stage: '32강전', teamA: { name: '잉글랜드', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' }, teamB: { name: 'DR 콩고', flag: '🇨🇩' }, scoreA: null, scoreB: null, status: '예정' },
+  { id: 12, date: '2026-07-02 05:00', stage: '32강전', teamA: { name: '벨기에', flag: '🇧🇪' }, teamB: { name: '세네갈', flag: '🇸🇳' }, scoreA: null, scoreB: null, status: '예정' },
+  { id: 13, date: '2026-07-02 09:00', stage: '32강전', teamA: { name: '미국', flag: '🇺🇸' }, teamB: { name: '보스니아', flag: '🇧🇦' }, scoreA: null, scoreB: null, status: '예정' },
+];
+
+export default function App() {
+  const [filter, setFilter] = useState('all');
+
+  // 가장 가까운 다음 경기 찾기 (하이라이트용)
+  const featuredMatch = useMemo(() => {
+    const upcoming = OFFICIAL_MATCHES.filter(m => m.status === '예정');
+    if (upcoming.length > 0) return upcoming[0];
+    return OFFICIAL_MATCHES[OFFICIAL_MATCHES.length - 1]; // 없으면 마지막 경기
+  }, []);
+
+  // 필터링 및 날짜별 그룹화
+  const groupedMatches = useMemo(() => {
+    let filtered = OFFICIAL_MATCHES;
+    if (filter === 'korea') filtered = filtered.filter(m => m.teamA.name === '대한민국' || m.teamB.name === '대한민국');
+    if (filter === 'knockout') filtered = filtered.filter(m => m.stage.includes('강전'));
+    if (filter === 'group') filtered = filtered.filter(m => m.stage.includes('조별리그'));
+
+    // 날짜(YYYY-MM-DD) 기준으로 객체에 그룹화
+    const groups = filtered.reduce((acc, match) => {
+      const dateStr = match.date.split(' ')[0];
+      if (!acc[dateStr]) acc[dateStr] = [];
+      acc[dateStr].push(match);
+      return acc;
+    }, {});
+
+    // 날짜 최신순(내림차순)으로 정렬하여 배열로 변환
+    return Object.entries(groups).sort((a, b) => new Date(b[0]) - new Date(a[0]));
+  }, [filter]);
+
+  // 요일 포함 날짜 포맷
+  const formatDateHeader = (dateStr) => {
+    const date = new Date(dateStr);
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    return `${date.getMonth() + 1}월 ${date.getDate()}일 (${days[date.getDay()]})`;
+  };
+
+  const getTime = (dateString) => dateString.split(' ')[1];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans pb-12">
+      {/* Navbar */}
+      <nav className="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
+        <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Trophy className="text-emerald-400" size={24} />
+            <h1 className="text-xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+              WC 2026 MATCH CENTER
+            </h1>
+          </div>
+          <div className="text-xs text-slate-400 flex items-center gap-1">
+            <Clock size={12} /> Live KST
+          </div>
+        </div>
+      </nav>
+
+      <main className="max-w-3xl mx-auto px-4 mt-6">
+        
+        {/* Featured Match (Hero Section) */}
+        {filter === 'all' && featuredMatch && (
+          <section className="mb-8">
+            <div className="flex items-center gap-2 mb-3">
+              <Flame className="text-rose-500" size={18} />
+              <h2 className="text-sm font-semibold text-slate-300">다음에 예정된 경기</h2>
+            </div>
+            
+            <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-700 p-6 shadow-2xl">
+              <div className="absolute top-0 right-0 p-4 opacity-10 pointer-events-none">
+                <Trophy size={120} />
+              </div>
+              
+              <div className="text-center mb-6">
+                <span className="inline-block px-3 py-1 bg-emerald-500/20 text-emerald-400 text-xs font-bold rounded-full mb-2">
+                  {featuredMatch.stage}
+                </span>
+                <p className="text-slate-400 text-sm">{featuredMatch.date} KST</p>
+              </div>
+
+              <div className="flex items-center justify-center gap-6 sm:gap-12 relative z-10">
+                <div className="flex flex-col items-center">
+                  <span className="text-6xl sm:text-7xl mb-2 drop-shadow-lg">{featuredMatch.teamA.flag}</span>
+                  <span className="font-bold text-lg">{featuredMatch.teamA.name}</span>
+                </div>
+                
+                <div className="text-center">
+                  <div className="text-4xl font-black text-slate-600 mb-1">VS</div>
+                </div>
+
+                <div className="flex flex-col items-center">
+                  <span className="text-6xl sm:text-7xl mb-2 drop-shadow-lg">{featuredMatch.teamB.flag}</span>
+                  <span className="font-bold text-lg">{featuredMatch.teamB.name}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Filter Pills */}
+        <div className="flex overflow-x-auto gap-2 pb-4 mb-4 hide-scrollbar">
+          {[
+            { id: 'all', label: '전체 일정' },
+            { id: 'knockout', label: '32강 토너먼트' },
+            { id: 'korea', label: '🇰🇷 대한민국' },
+            { id: 'group', label: '조별리그' },
+          ].map(f => (
+            <button
+              key={f.id}
+              onClick={() => setFilter(f.id)}
+              className={`whitespace-nowrap px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                filter === f.id 
+                  ? 'bg-slate-200 text-slate-900 shadow-[0_0_15px_rgba(226,232,240,0.3)]' 
+                  : 'bg-slate-800/50 text-slate-400 hover:bg-slate-800 border border-slate-700/50'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Match List Grouped by Date */}
+        <div className="space-y-8">
+          {groupedMatches.length === 0 ? (
+            <div className="text-center py-20 text-slate-500">조건에 맞는 경기가 없습니다.</div>
+          ) : (
+            groupedMatches.map(([date, matches]) => (
+              <div key={date}>
+                {/* Date Header */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-px bg-slate-800 flex-1"></div>
+                  <h3 className="text-sm font-bold text-slate-400 flex items-center gap-2">
+                    <CalendarDays size={16} />
+                    {formatDateHeader(date)}
+                  </h3>
+                  <div className="h-px bg-slate-800 flex-1"></div>
+                </div>
+
+                {/* Match Cards for the Date */}
+                <div className="space-y-3">
+                  {matches.map(match => (
+                    <div 
+                      key={match.id}
+                      className="group bg-slate-900 border border-slate-800 hover:border-slate-600 rounded-xl p-4 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    >
+                      {/* Status & Time */}
+                      <div className="flex sm:flex-col items-center sm:items-start justify-between sm:w-24 shrink-0">
+                        <span className={`text-xs font-bold px-2 py-1 rounded ${
+                          match.status === '완료' ? 'bg-slate-800 text-slate-400' : 'bg-emerald-500/10 text-emerald-400'
+                        }`}>
+                          {match.status}
+                        </span>
+                        <span className="text-slate-500 text-sm font-medium">
+                          {getTime(match.date)}
+                        </span>
+                      </div>
+
+                      {/* Score Area */}
+                      <div className="flex-1 flex items-center justify-center gap-4">
+                        <div className="flex-1 flex items-center justify-end gap-3">
+                          <span className={`font-semibold text-sm sm:text-base ${match.scoreA > match.scoreB ? 'text-white' : 'text-slate-400'}`}>
+                            {match.teamA.name}
+                          </span>
+                          <span className="text-2xl">{match.teamA.flag}</span>
+                        </div>
+
+                        <div className="w-20 text-center flex flex-col items-center">
+                          {match.status === '완료' ? (
+                            <div className="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
+                              <span className="font-bold text-lg text-white tracking-widest">
+                                {match.scoreA}:{match.scoreB}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-600 font-bold">- : -</span>
+                          )}
+                          {match.status === '완료' && String(match.scoreA).includes('(') && (
+                            <span className="text-[10px] text-emerald-400 mt-1">승부차기</span>
+                          )}
+                        </div>
+
+                        <div className="flex-1 flex items-center justify-start gap-3">
+                          <span className="text-2xl">{match.teamB.flag}</span>
+                          <span className={`font-semibold text-sm sm:text-base ${match.scoreB > match.scoreA ? 'text-white' : 'text-slate-400'}`}>
+                            {match.teamB.name}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Stage info */}
+                      <div className="hidden sm:flex w-24 justify-end text-xs text-slate-500 text-right">
+                        {match.stage}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </main>
+
+      <style dangerouslySetInnerHTML={{__html: `
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}} />
+    </div>
+  );
+}
